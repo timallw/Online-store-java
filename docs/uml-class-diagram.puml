@@ -1,0 +1,174 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+package "model" {
+  interface Storable {
+    + getId(): String
+    + toCsv(): String
+  }
+  abstract class Product {
+    - id: String
+    - name: String
+    - price: double
+    - stock: int
+    + LOW_STOCK_LIMIT: int {static, final}
+    + getCategory(): String {abstract}
+    + getTaxRate(): double {abstract}
+    # getDetails(): String {abstract}
+    # extraCsv(): String {abstract}
+    + isAvailableForSale(): boolean
+    + isLowStock(): boolean
+    + addStock(q: int): void
+    + removeStock(q: int): void
+    + compareTo(o: Product): int
+    + toCsv(): String
+  }
+  abstract class Electronics {
+    - brand: String
+    - warrantyMonths: int
+    + getCategory(): String
+    + getTaxRate(): double
+    # getDetails(): String
+    # extraCsv(): String
+  }
+  class Smartphone {
+    - storageGb: int
+    + getStorageGb(): int
+    # getDetails(): String
+    # extraCsv(): String
+  }
+  class Clothing {
+    - size: String
+    + getCategory(): String
+    + getTaxRate(): double
+  }
+  class Food {
+    - expiryDate: LocalDate
+    + isExpired(): boolean
+    + isAvailableForSale(): boolean
+    + getCategory(): String
+    + getTaxRate(): double
+  }
+  class ProductFactory {
+    + fromCsv(line: String): Product {static}
+  }
+  class CartItem {
+    - product: Product
+    - quantity: int
+    + getLineTotal(): double
+    + addQuantity(n: int): void
+  }
+  class Cart {
+    - items: Map<String, CartItem>
+    + addItem(p: Product, q: int): void
+    + removeItem(id: String): boolean
+    + getSubtotal(): double
+    + clear(): void
+  }
+  class Order {
+    - id: String
+    - customerName: String
+    - createdAt: LocalDateTime
+    - items: Map<String, Integer>
+    - discountName: String
+    - subtotal: double
+    - discount: double
+    - tax: double
+    + getTotal(): double
+    + toCsv(): String
+    + fromCsv(line: String): Order {static}
+  }
+}
+package "strategy" {
+  interface DiscountStrategy {
+    + calculateDiscount(subtotal: double): double
+    + getName(): String
+  }
+  class NoDiscount {
+  }
+  class PercentageDiscount {
+    - percent: int
+  }
+}
+package "repository" {
+  interface Repository <T> {
+    + add(item: T): void
+    + findById(id: String): Optional<T>
+    + findAll(): List<T>
+    + load(): void
+    + save(): void
+  }
+  class FileRepository <T> {
+    - items: Map<String, T>
+    - file: Path
+    - parser: Function<String, T>
+    + load(): void
+    + save(): void
+  }
+}
+package "service" {
+  class StoreService {
+    - products: Repository<Product>
+    - orders: Repository<Order>
+    + addProduct(p: Product): void
+    + restock(id: String, q: int): void
+    + search(keyword: String): List<Product>
+    + getLowStockProducts(): List<Product>
+    + getCategories(): Set<String>
+    + getDiscountByCode(code: String): DiscountStrategy
+    + checkout(name: String, cart: Cart, d: DiscountStrategy): Order
+    + buildSalesReport(): String
+  }
+}
+package "ui" {
+  class ConsoleUI {
+    - cart: Cart
+    - discount: DiscountStrategy
+    - customerName: String
+    + start(): void
+    - mainMenu(): void
+    - checkout(): void
+    - adminPanel(): void
+  }
+}
+package "app" {
+  class Main {
+    + main(args: String[]): void {static}
+  }
+}
+package "java.lang" {
+  class Exception {
+  }
+}
+package "exception" {
+  class OutOfStockException {
+  }
+  class ProductNotFoundException {
+  }
+  class DataStorageException {
+  }
+}
+Electronics --|> Product
+Clothing --|> Product
+Food --|> Product
+Smartphone --|> Electronics
+Product ..|> Storable
+Order ..|> Storable
+NoDiscount ..|> DiscountStrategy
+PercentageDiscount ..|> DiscountStrategy
+FileRepository ..|> Repository
+OutOfStockException --|> Exception
+ProductNotFoundException --|> Exception
+DataStorageException --|> Exception
+Cart "1" *-- "0..*" CartItem
+CartItem "*" --> "1" Product
+StoreService "1" o-- "2" Repository
+ConsoleUI "1" --> "1" StoreService
+ConsoleUI "1" *-- "1" Cart
+ConsoleUI "1" --> "1" DiscountStrategy
+StoreService ..> DiscountStrategy
+StoreService ..> Order
+ProductFactory ..> Product
+Main ..> ConsoleUI
+Main ..> FileRepository
+@enduml
